@@ -71,6 +71,11 @@ class Simple_array(Array):
             receivers.append(Receiver(name=self.name+f"_receiver_{i+1}", coordinates=np.array([x, y])))
         return receivers
 
+    def beamformed_listening(self, angle:float):
+
+        signal = 
+        return signal
+
 class Environment:
     def __init__(self,
                  sources:list[Source]=[],
