@@ -25,15 +25,15 @@ class Receiver:
         self.coordinates = coordinates
         self.sources = sources
 
-    def receive_single(self, source):
+    def receive_single_source(self, source):
         distance = np.linalg.norm(self.coordinates - source.coordinates)
         time_delay = distance / 343  # Assuming speed of sound in air is 343 m/s
         return lambda t: source.signal(t-time_delay)
 
-    def receive_all(self):
+    def receive_all_sources(self):
         received_signals = []
         for source in self.sources:
-            received_signals.append(self.receive_single(source))
+            received_signals.append(self.receive_single_source(source))
         return lambda t : sum( [s(t) for s in received_signals] )
 
 class Array:
@@ -44,14 +44,17 @@ class Array:
         self.name = name
         self.receivers = receivers
 
-    def receive_all(self):
-        return [receiver.receive_all() for receiver in self.receivers]
+    def receive_single_source(self, source):
+        return [receiver.receive_single_source(source) for receiver in self.receivers]
+
+    def receive_all_sources(self):
+        return [receiver.receive_all_sources() for receiver in self.receivers]
 
 class Simple_array(Array):
     def __init__(self,
                  name:str,
                  coordinates:np.ndarray=np.array([0, 0]),
-                 receiver_number:int=4,
+                 receiver_number:int=3,
                  angle:float=0.0,
                  spacing:float=1.0
                  ):
@@ -71,16 +74,17 @@ class Simple_array(Array):
             receivers.append(Receiver(name=self.name+f"_receiver_{i+1}", coordinates=np.array([x, y])))
         return receivers
 
-    def beamformed_listening(self, angle:float):
-
-        signal = 
+    def beamformed_listening_plane_wave(self, angle:float):
+        signals = self.receive_all_sources()
+        taus = [i*self.spacing*np.cos(angle)/343 for i in range(self.receiver_number)]
+        signal = lambda t : 1/self.receiver_number * sum([s(t+tau) for (s,tau) in zip(signals, taus)])
         return signal
 
 class Environment:
     def __init__(self,
                  sources:list[Source]=[],
                  receivers:list[Receiver]=[],
-                 arrays:list[Array]=[]
+                 arrays:list[Array]=[],
                  everyone_ears_everywhere=False,
                  ):
         self.sources = sources
@@ -121,11 +125,36 @@ class Environment:
 
 
 if __name__ == "__main__":
-    source1 = Source(name="Source_1", coordinates=np.array([0, 100]))
-    receiver1 = Receiver(name="Receiver_1", coordinates=np.array([50, 50]), sources=[source1])
-    array1 = Simple_array(name="Array_1", coordinates=np.array([0, 0]), receiver_number=4, angle=np.pi/4, spacing=10)
-    env = Environment(sources=[source1], receivers=[receiver1], arrays=[array1])
+    distance = 30
+    source1 = Source(name="Source_1", coordinates=distance*np.array([0, 1]),
+                     signal=lambda t: 0<t<0.01)
+    theta = np.pi/6
+    source2 = Source(name="Source_2", coordinates=distance*np.array([np.cos(theta), np.sin(theta)]),
+                     signal=lambda t: 0<t<0.01)
+    array1 = Simple_array(name="Array_1", coordinates=np.array([0, 0]), receiver_number=3, angle=theta, spacing=1)
+    env = Environment(sources=[source1,source2], receivers=[], arrays=[array1], everyone_ears_everywhere=True)
     env.show_environment()
+    signals = array1.receive_all_sources()
+    for i, signal in enumerate(signals):
+        t = np.linspace(0, 0.1, 1000)
+        received_signal = [signal(t_) for t_ in t]
+        plt.plot(t, received_signal, label=f"Receiver {i+1}")
+    plt.title("Received Signals at Array Receivers")
+    plt.xlabel("Time (s)") 
+    plt.ylabel("Amplitude")
+    plt.legend()
+    plt.grid()
+    plt.show()
+    beamformed_signal = array1.beamformed_listening_plane_wave(angle=0)
+    t = np.linspace(0, 0.1, 1000)
+    received_signal = [beamformed_signal(t_) for t_ in t]
+    plt.plot(t, received_signal, label="Beamformed Signal")
+    plt.title("Beamformed Signal at Array")
+    plt.xlabel("Time (s)")
+    plt.ylabel("Amplitude")
+    plt.legend()
+    plt.grid()
+    plt.show()
 
 # if __name__ == "__main__":
 #     # Example usage
@@ -137,7 +166,7 @@ if __name__ == "__main__":
 #     receiver = Receiver(name="Receiver", sources=[source1, source2], coordinates=np.array([0, 50]))
     
 #     # Get the combined received signal
-#     combined_signal = receiver.receive_all()
+#     combined_signal = receiver.receive_all_sources()
 
 #     # Plot the received signal over time
 #     t = np.linspace(0, 0.5, 1000)  
