@@ -2,6 +2,8 @@ import numpy as np
 from collections.abc import Callable
 import matplotlib.pyplot as plt
 
+c=343  # Speed of sound in air in m/s
+
 def zero_signal(t):
     return 0
 
@@ -27,7 +29,7 @@ class Receiver:
 
     def receive_single_source(self, source):
         distance = np.linalg.norm(self.coordinates - source.coordinates)
-        time_delay = distance / 343  # Assuming speed of sound in air is 343 m/s
+        time_delay = distance / c  # Assuming speed of sound in air is c in m/s
         return lambda t: source.signal(t-time_delay)
 
     def receive_all_sources(self):
@@ -76,7 +78,7 @@ class Simple_array(Array):
 
     def beamformed_listening_plane_wave(self, angle:float):
         signals = self.receive_all_sources()
-        taus = [i*self.spacing*np.cos(angle)/343 for i in range(self.receiver_number)]
+        taus = [np.linalg.norm(receiver.coordinates - self.coordinates) * np.sin(angle - self.angle) / c for receiver in self.receivers]
         signal = lambda t : 1/self.receiver_number * sum([s(t+tau) for (s,tau) in zip(signals, taus)])
         return signal
 
@@ -108,7 +110,7 @@ class Environment:
         for array in self.arrays:
             for receiver in array.receivers:
                 plt.scatter(receiver.coordinates[0], receiver.coordinates[1], color='green', label=receiver.name)
-                plt.text(receiver.coordinates[0], receiver.coordinates[1], receiver.name, fontsize=12, ha='right')
+            plt.text(array.coordinates[0], array.coordinates[1], array.name, fontsize=12, ha='right')
         plt.xlabel('X Coordinate')
         plt.ylabel('Y Coordinate')
         plt.title('Environment Layout')
@@ -125,18 +127,28 @@ class Environment:
 
 
 if __name__ == "__main__":
-    distance = 30
-    source1 = Source(name="Source_1", coordinates=distance*np.array([0, 1]),
-                     signal=lambda t: 0<t<0.01)
-    theta = np.pi/6
-    source2 = Source(name="Source_2", coordinates=distance*np.array([np.cos(theta), np.sin(theta)]),
-                     signal=lambda t: 0<t<0.01)
-    array1 = Simple_array(name="Array_1", coordinates=np.array([0, 0]), receiver_number=3, angle=theta, spacing=1)
-    env = Environment(sources=[source1,source2], receivers=[], arrays=[array1], everyone_ears_everywhere=True)
+    distance = 3
+    T = 0.0001
+    lamb = c*T
+    receiver_number = 15
+    spacing = lamb/2
+    t_propagation = distance/c
+    delta_t_max = (receiver_number-1)*spacing/c
+    t = np.linspace(t_propagation-delta_t_max, t_propagation+delta_t_max, 1000)
+    theta_1 = np.pi/2
+    theta_2 = np.pi/6
+    source1 = Source(name="Source_1", 
+                     coordinates=distance*np.array([np.cos(theta_1), np.sin(theta_1)]),
+                     signal=lambda t: (0<t<T)*np.sin(2*np.pi*t/T))
+    source2 = Source(name="Source_2", 
+                     coordinates=distance*np.array([np.cos(theta_2), np.sin(theta_2)]),
+                     signal=lambda t: (0<t<T)*np.sin(2*np.pi*t/T))
+    receiver1 = Receiver(name="Receiver_1", sources=[source1, source2], coordinates=np.array([0, 0]))
+    array1 = Simple_array(name="Array_1", coordinates=np.array([0, 0]), receiver_number=receiver_number, angle=0, spacing=spacing)
+    env = Environment(sources=[source1,source2], receivers=[receiver1], arrays=[array1], everyone_ears_everywhere=True)
     env.show_environment()
     signals = array1.receive_all_sources()
     for i, signal in enumerate(signals):
-        t = np.linspace(0, 0.1, 1000)
         received_signal = [signal(t_) for t_ in t]
         plt.plot(t, received_signal, label=f"Receiver {i+1}")
     plt.title("Received Signals at Array Receivers")
@@ -146,9 +158,10 @@ if __name__ == "__main__":
     plt.grid()
     plt.show()
     beamformed_signal = array1.beamformed_listening_plane_wave(angle=0)
-    t = np.linspace(0, 0.1, 1000)
     received_signal = [beamformed_signal(t_) for t_ in t]
+    target_signal = [receiver1.receive_single_source(source1)(t_) for t_ in t]
     plt.plot(t, received_signal, label="Beamformed Signal")
+    plt.plot(t, target_signal, label="Target Signal from Source 1", linestyle='dashed')
     plt.title("Beamformed Signal at Array")
     plt.xlabel("Time (s)")
     plt.ylabel("Amplitude")
