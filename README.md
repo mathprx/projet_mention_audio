@@ -27,3 +27,15 @@ projet_mention_audio/
 ```
 
 Les enregistrements volumineux et les résultats reproductibles peuvent être exclus du contrôle de version ; conserver dans le dépôt les scripts, configurations et documentation nécessaires pour les recréer.
+
+## Estimation du SNR
+
+`scripts.Beamforming.Beamformer.process(signal)` lit le signal et enregistre un
+microphone, puis renvoie une estimation du SNR en dB. Le SNR compare la puissance
+reçue pendant le signal à celle du bruit mesuré pendant le silence initial, en
+soustrayant la puissance du bruit de la puissance totale. `bf.lag` contient le
+retard estimé en échantillons ; `bf.snr` contient le dernier résultat.
+
+Cette estimation suppose un bruit de fond stable. Le bruit déjà présent dans le
+fichier audio et les distorsions sont inclus dans la puissance reçue. Le script
+ne réalise pas encore de beamforming ni de comparaison multicanale.
