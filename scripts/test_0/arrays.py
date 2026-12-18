@@ -10,10 +10,17 @@ class Array:
     def __init__(self,
                  name:str,
                  receivers:list[Receiver]=[],
+                 sources:list[Source]=[],
                  ):
         self.name = name
         self.receivers = receivers
-       
+        self.set_source(sources)
+        
+    def set_source(self, sources):
+        self.sources = sources
+        for receiver in self.receivers :
+            receiver.sources = self.sources
+    
     def receive_single_source(self, source):
         return [receiver.receive_single_source(source) for receiver in self.receivers]
 
@@ -37,24 +44,29 @@ class Simple_array(Array):
     def __init__(self,
                  name:str,
                  coordinates:np.ndarray=np.array([0, 0]),
+                 sources:list[Source]=[],
                  receiver_number:int=3,
                  angle:float=0.0,
                  spacing:float=1.0
-                 ):
-        super().__init__(name=name)
+                 ): 
+        self.ghost_receiver = Receiver(name=name+"_ghost_receiver", coordinates=coordinates) # used to receive the signal from the target source as if it was a single receive, to compare with the beamformed signal for example
+        super().__init__(name=name, sources=sources)
         self.coordinates = coordinates
         self.angle = angle
         self.spacing = spacing
         self.receiver_number = receiver_number
         self.receivers = self.create_receivers()
-        self.ghost_receiver = Receiver(name=self.name+"_ghost_receiver", coordinates=self.coordinates) # used to receive the signal from the target source as if it was a single receive, to compare with the beamformed signal for example
+
+    def set_source(self, sources):
+        super().set_source(sources=sources)
+        self.ghost_receiver.sources = self.sources
 
     def create_receivers(self):
         receivers = []
         N = self.receiver_number
         for i in range(N):
             receiver_position = self.coordinates + (i - (N-1)/2) * self.spacing * np.array([np.cos(self.angle + np.pi/2), np.sin(self.angle + np.pi/2)])
-            receivers.append(Receiver(name=self.name+f"_receiver_{i+1}", coordinates=receiver_position))
+            receivers.append(Receiver(name=self.name+f"_receiver_{i+1}", coordinates=receiver_position, sources=self.sources))
         return receivers
 
 
