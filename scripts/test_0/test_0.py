@@ -66,23 +66,29 @@ if __name__ == "__main__":
     theta_1 = 0
     source1 = Source(name="Source_1", 
                      coordinates=distance*np.array([np.cos(theta_1), np.sin(theta_1)]),
-                     signal=lambda t: (0<t<T)*np.sin(2*np.pi*t/T))
+                     signal=Signal(lambda t: (0<t<T)*np.sin(2*np.pi*t/T))
+                     )
     
     theta_2 = np.pi/6
     source2 = Source(name="Source_2", 
                      coordinates=distance*np.array([np.cos(theta_2), np.sin(theta_2)]),
-                     signal=lambda t: (0<t<T)*np.sin(2*np.pi*t/T))
+                     signal=Signal(lambda t: (0<t<T)*np.sin(2*np.pi*t/T))
+                     )
 
     # Set the target source for beamforming
     target_source = source1
     target_angle = np.arctan2(target_source.coordinates[1], target_source.coordinates[0])
     print(target_angle)
-
     # Create an array
     spacing = lamb/2
     receiver_number = 15
     receiver1 = Receiver(name="Receiver_1", sources=[source1, source2], coordinates=np.array([0, 0]))
-    array1 = Simple_array(name="Array_1", coordinates=np.array([0, 0]), receiver_number=receiver_number, angle=0, spacing=spacing)
+    array1 = Simple_array(name="Array_1", 
+                          coordinates=np.array([0, 0]),
+                          sources=[source1, source2], 
+                          receiver_number=receiver_number, 
+                          angle=0, 
+                          spacing=spacing)
     
     # Create an environment and add sources and arrays
     env = Environment(sources=[source1,source2], receivers=[receiver1], arrays=[array1], everyone_ears_everywhere=True)
